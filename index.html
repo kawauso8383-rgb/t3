@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>燃料在庫・販売数量報告アプリ</title>
+  <style>
+    :root {
+      --primary-color: #06C755; /* LINEグリーン */
+      --bg-color: #f4f5f7;
+      --card-bg: #ffffff;
+      --text-color: #333333;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 12px;
+      padding-bottom: 40px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      font-size: 1.2rem;
+      margin-bottom: 12px;
+    }
+    /* タブ切り替え */
+    .tab-container {
+      display: flex;
+      background: #e0e0e0;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+    .tab-button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      background: none;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #666;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-button.active {
+      background: var(--card-bg);
+      color: var(--primary-color);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    /* カード・フォームスタイル */
+    .card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: bold;
+      border-bottom: 2px solid var(--primary-color);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      color: #111;
+    }
+    .sub-title {
+      font-weight: bold;
+      font-size: 0.9rem;
+      color: #06C755;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+
+    /* 通常の横並びレイアウト */
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .form-row label {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #333;
+      flex: 1;
+      padding-right: 8px;
+    }
+    .form-row input[type="number"], .form-row input[type="text"], .form-row select {
+      width: 55%;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    /* 縦積みフォームグループ */
+    .form-group-stack {
+      margin-bottom: 12px;
+    }
+    .form-group-stack label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: #555;
+    }
+    select, input[type="text"], textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    /* ローリー用の省スペース2列レイアウト */
+    .lorry-grid-2 {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .lorry-item {
+      width: calc(50% - 5px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+    }
+    .lorry-item label {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #333;
+    }
+    /* ローリー入力欄は幅70pxでコンパクト化 */
+    .lorry-item input[type="number"] {
+      width: 70px !important;
+      padding: 6px 8px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      text-align: right;
+      box-sizing: border-box;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* 送信ボタン */
+    .btn-submit {
+      width: 100%;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 14px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(6, 199, 85, 0.3);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+
+<div class="container">
+  <h1>⛽ SS業務報告アプリ</h1>
+
+  <div class="tab-container">
+    <button class="tab-button active" onclick="switchTab('8AM', event)">☀️ 8時報告</button>
+    <button class="tab-button" onclick="switchTab('3PM', event)">🌙 15時報告</button>
+  </div>
+
+  <div class="card">
+    <div class="form-row" style="margin-bottom:0;">
+      <label for="shopSelect">対象店舗</label>
+      <select id="shopSelect" class="focusable" onchange="toggleShopInputs()">
+        <option value="京都南SS">京都南SS</option>
+        <option value="小倉SS">小倉SS</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="form-8AM">
+    <div class="card">
+      <div class="card-title">朝の在庫 (kL)</div>
+      
+      <div class="form-row"><label id="label-stock-h">①ハイオク</label><input type="number" step="0.1" class="val-8am-stock-h focusable"></div>
+
+      <div id="kyoto-reg-group">
+        <div class="form-row"><label>②レギュラー</label><input type="number" step="0.1" class="val-8am-r2 focusable"></div>
+        <div class="form-row"><label>③レギュラー</label><input type="number" step="0.1" class="val-8am-r3 focusable"></div>
+        <div class="form-row"><label>④レギュラー</label><input type="number" step="0.1" class="val-8am-r4 focusable"></div>
+        <div class="form-row"><label>⑤レギュラー</label><input type="number" step="0.1" class="val-8am-r5 focusable"></div>
+      </div>
+
+      <div id="normal-reg-group" class="hidden">
+        <div class="form-row"><label>②レギュラー</label><input type="number" step="0.1" class="val-8am-stock-r focusable"></div>
+      </div>
+
+      <div class="form-row"><label id="label-stock-d">⑥軽油</label><input type="number" step="0.1" class="val-8am-stock-d focusable"></div>
+      <div class="form-row"><label id="label-stock-k">⑦灯油</label><input type="number" step="0.1" class="val-8am-stock-k focusable"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">前日販売数量 (kL)</div>
+      <div class="form-row"><label>昨日ハイオク</label><input type="number" step="0.1" class="val-8am-sale-h focusable"></div>
+      <div class="form-row"><label>昨日レギュラー</label><input type="number" step="0.1" class="val-8am-sale-r focusable"></div>
+      <div class="form-row"><label>昨日軽油</label><input type="number" step="0.1" class="val-8am-sale-d focusable"></div>
+      <div class="form-row"><label>昨日灯油</label><input type="number" step="0.1" class="val-8am-sale-k focusable"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">朝販売数量 (kL)</div>
+      <div class="form-row"><label>朝のハイオク</label><input type="number" step="0.1" class="val-8am-m-sale-h focusable"></div>
+      <div class="form-row"><label>朝のレギュラー</label><input type="number" step="0.1" class="val-8am-m-sale-r focusable"></div>
+      <div class="form-row"><label>朝の軽油</label><input type="number" step="0.1" class="val-8am-m-sale-d focusable"></div>
+      <div class="form-row"><label>朝の灯油</label><input type="number" step="0.1" class="val-8am-m-sale-k focusable"></div>
+
+      <div class="form-group-stack" style="margin-top: 16px; border-top: 1px solid #eee; padding-top: 12px;">
+        <label>本日の入庫状況プルダウン</label>
+        <select id="val-8am-lorry-status" class="focusable" onchange="toggleCustomStatus8AM()">
+          <option value="本日のローリー入庫問題ありません。">本日のローリー入庫問題ありません。</option>
+          <option value="custom">手打ち入力（プルダウン以外）</option>
+        </select>
+      </div>
+      <div class="form-group-stack hidden" id="custom-status-group-8am">
+        <label>入庫状況（自由入力）</label>
+        <input type="text" id="val-8am-custom-status" class="focusable" placeholder="例：本日のローリー入庫1時間遅れあり">
+      </div>
+    </div>
+  </div>
+
+  <div id="form-3PM" class="hidden">
+    <div class="card">
+      <div class="card-title">本日の販売累計</div>
+      <div class="form-row"><label>ガソリン (kL)</label><input type="number" step="0.1" id="val-3pm-sale-g" class="focusable"></div>
+      <div class="form-row"><label>軽油 (kL)</label><input type="number" step="0.1" id="val-3pm-sale-d" class="focusable"></div>
+      <div class="form-row"><label>灯油 (kL)</label><input type="number" step="0.1" id="val-3pm-sale-k" class="focusable"></div>
+      <div class="form-row"><label>オイル (台)</label><input type="number" id="val-3pm-oil" class="focusable"></div>
+      <div class="form-row"><label>洗車 (台)</label><input type="number" id="val-3pm-wash" class="focusable"></div>
+      <div class="form-group-stack" style="margin-top:8px;">
+        <label>その他手打ち（コーティングなど）</label>
+        <input type="text" id="val-3pm-other-sales" class="focusable" placeholder="例：コーティング：2台">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">15時在庫 (kL)</div>
+      <div class="form-row"><label>在庫ハイオク</label><input type="number" step="0.1" id="val-3pm-stock-h" class="focusable"></div>
+      <div class="form-row"><label>在庫レギュラー</label><input type="number" step="0.1" id="val-3pm-stock-r" class="focusable"></div>
+      <div class="form-row"><label>在庫軽油</label><input type="number" step="0.1" id="val-3pm-stock-d" class="focusable"></div>
+      <div class="form-row"><label>在庫灯油</label><input type="number" step="0.1" id="val-3pm-stock-k" class="focusable"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">明日のローリー予定 (kL)</div>
+      
+      <div class="sub-title">AM (午前)</div>
+      <div class="lorry-grid-2">
+        <div class="lorry-item"><label>H (ハイオク)</label><input type="number" step="0.1" id="lorry-am-h" class="focusable"></div>
+        <div class="lorry-item"><label>R (レギュラー)</label><input type="number" step="0.1" id="lorry-am-r" class="focusable"></div>
+        <div class="lorry-item"><label>D (軽油)</label><input type="number" step="0.1" id="lorry-am-d" class="focusable"></div>
+        <div class="lorry-item"><label>K (灯油)</label><input type="number" step="0.1" id="lorry-am-k" class="focusable"></div>
+      </div>
+
+      <div class="sub-title">PM (午後)</div>
+      <div class="lorry-grid-2">
+        <div class="lorry-item"><label>H (ハイオク)</label><input type="number" step="0.1" id="lorry-pm-h" class="focusable"></div>
+        <div class="lorry-item"><label>R (レギュラー)</label><input type="number" step="0.1" id="lorry-pm-r" class="focusable"></div>
+        <div class="lorry-item"><label>D (軽油)</label><input type="number" step="0.1" id="lorry-pm-d" class="focusable"></div>
+        <div class="lorry-item"><label>K (灯油)</label><input type="number" step="0.1" id="lorry-pm-k" class="focusable"></div>
+      </div>
+
+      <div class="form-group-stack" style="margin-top: 12px; border-top: 1px solid #eee; padding-top: 12px;">
+        <label>本日の入庫状況プルダウン</label>
+        <select id="val-3pm-lorry-status" class="focusable" onchange="toggleCustomStatus3PM()">
+          <option value="本日のローリー入庫問題ありません。">本日のローリー入庫問題ありません。</option>
+          <option value="custom">手打ち入力（プルダウン以外）</option>
+        </select>
+      </div>
+      <div class="form-group-stack hidden" id="custom-status-group-3pm">
+        <label>入庫状況（自由入力）</label>
+        <input type="text" id="val-3pm-custom-status" class="focusable" placeholder="例：本日のローリー入庫1時間遅れあり">
+      </div>
+
+      <div class="form-group-stack">
+        <label>特記事項・連絡メモ（自由記述）</label>
+        <textarea id="val-3pm-memo" rows="2" class="focusable" placeholder="レギュラーが満タンを超えるため…など"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-submit focusable" id="btnSubmit" onclick="generateAndSend()">💬 LINEを開いて送信する</button>
+</div>
+
+<script>
+  // ★重要★ ここにご自身の Google Apps Script のウェブアプリURLを貼り付けてください
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbzZP1NR21p2JMGsBQpjoYQVAyU-Ju7m0KqmdeHjNSKt2Bfk6CZRzYRjY7T3Pg1mZTlBwg/exec";
+
+  let currentTab = '8AM';
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      const focusables = Array.from(document.querySelectorAll('.focusable:not(.hidden)'));
+      const visibleFocusables = focusables.filter(el => {
+        return el.offsetWidth > 0 && el.offsetHeight > 0 && getComputedStyle(el).visibility !== 'hidden';
+      });
+      const index = visibleFocusables.indexOf(e.target);
+      if (index > -1 && index < visibleFocusables.length - 1) {
+        visibleFocusables[index + 1].focus();
+      }
+    }
+  });
+
+  function switchTab(tab, evt) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('form-8AM').classList.add('hidden');
+    document.getElementById('form-3PM').classList.add('hidden');
+
+    evt.target.classList.add('active');
+    if (tab === '8AM') {
+      document.getElementById('form-8AM').classList.remove('hidden');
+    } else {
+      document.getElementById('form-3PM').classList.remove('hidden');
+    }
+  }
+
+  function toggleShopInputs() {
+    const shop = document.getElementById('shopSelect').value;
+    const isKyoto = (shop === '京都南SS');
+
+    document.getElementById('kyoto-reg-group').classList.toggle('hidden', !isKyoto);
+    document.getElementById('normal-reg-group').classList.toggle('hidden', isKyoto);
+
+    if (isKyoto) {
+      document.getElementById('label-stock-h').innerText = '①ハイオク';
+      document.getElementById('label-stock-d').innerText = '⑥軽油';
+      document.getElementById('label-stock-k').innerText = '⑦灯油';
+    } else {
+      document.getElementById('label-stock-h').innerText = '①ハイオク';
+      document.getElementById('label-stock-d').innerText = '③軽油';
+      document.getElementById('label-stock-k').innerText = '④灯油';
+    }
+  }
+
+  function toggleCustomStatus8AM() {
+    const statusSelect = document.getElementById('val-8am-lorry-status').value;
+    document.getElementById('custom-status-group-8am').classList.toggle('hidden', statusSelect !== 'custom');
+  }
+
+  function toggleCustomStatus3PM() {
+    const statusSelect = document.getElementById('val-3pm-lorry-status').value;
+    document.getElementById('custom-status-group-3pm').classList.toggle('hidden', statusSelect !== 'custom');
+  }
+
+  function roundVal(val) {
+    return Math.round(val * 100) / 100;
+  }
+
+  function makeRowText(name, val, unit = "") {
+    let padding = "";
+    if (name === "ハイオク") padding = "：   ";
+    else if (name === "レギュラー") padding = "：  ";
+    else if (name === "軽油" || name === "灯油") padding = "：    ";
+    else if (name === "昨日ハイオク" || name === "朝のハイオク") padding = "： ";
+    else if (name === "昨日レギュラー" || name === "朝のレギュラー") padding = "：";
+    else if (name === "昨日軽油" || name === "昨日灯油" || name === "朝の軽油" || name === "朝の灯油") padding = "：  ";
+    else if (name === "ガソリン") padding = "：  ";
+    else if (name === "オイル" || name === "洗車") padding = "：   ";
+    else if (name === "在庫ハイオク" || name === "在庫レギュラー") padding = "：";
+    else if (name === "在庫軽油" || name === "在庫灯油") padding = "： ";
+    else padding = "： ";
+
+    return `${name}${padding}${val}${unit ? " " + unit : ""}`;
+  }
+
+  function resetAllInputs() {
+    const inputs = document.querySelectorAll('input[type="number"], input[type="text"], textarea');
+    inputs.forEach(input => input.value = '');
+
+    document.getElementById('val-8am-lorry-status').selectedIndex = 0;
+    document.getElementById('val-3pm-lorry-status').selectedIndex = 0;
+    toggleCustomStatus8AM();
+    toggleCustomStatus3PM();
+  }
+
+  // 強力なフォーム裏送信
+  function sendToSpreadsheetViaForm(shop, tab, dataObj) {
+    if (!GAS_URL || GAS_URL.includes("ここにコピー")) return;
+
+    let form = document.createElement("form");
+    form.method = "POST";
+    form.action = GAS_URL;
+    form.target = "hidden_iframe";
+
+    let input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "payload";
+    input.value = JSON.stringify({
+      shop: shop,
+      tab: tab,
+      values: dataObj
+    });
+
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+  }
+
+  function getVal(id) {
+    const el = document.getElementById(id);
+    return el ? el.value : '';
+  }
+
+  function generateAndSend() {
+    const shop = document.getElementById('shopSelect').value;
+    let plainText = "";
+    let sheetData = {};
+
+    if (currentTab === '8AM') {
+      const stockH = document.querySelector('.val-8am-stock-h')?.value || '0';
+      const stockD = document.querySelector('.val-8am-stock-d')?.value || '0';
+      const stockK = document.querySelector('.val-8am-stock-k')?.value || '0';
+
+      const saleH = document.querySelector('.val-8am-sale-h')?.value || '0';
+      const saleR = document.querySelector('.val-8am-sale-r')?.value || '0';
+      const saleD = document.querySelector('.val-8am-sale-d')?.value || '0';
+      const saleK = document.querySelector('.val-8am-sale-k')?.value || '0';
+
+      const mSaleH = document.querySelector('.val-8am-m-sale-h')?.value || '0';
+      const mSaleR = document.querySelector('.val-8am-m-sale-r')?.value || '0';
+      const mSaleD = document.querySelector('.val-8am-m-sale-d')?.value || '0';
+      const mSaleK = document.querySelector('.val-8am-m-sale-k')?.value || '0';
+
+      plainText += `${shop}\n\n`;
+      plainText += makeRowText("ハイオク", stockH) + "\n";
+
+      let r2 = 0, r3 = 0, r4 = 0, r5 = 0, regTotal = 0;
+      if (shop === '京都南SS') {
+        r2 = parseFloat(document.querySelector('.val-8am-r2')?.value || 0);
+        r3 = parseFloat(document.querySelector('.val-8am-r3')?.value || 0);
+        r4 = parseFloat(document.querySelector('.val-8am-r4')?.value || 0);
+        r5 = parseFloat(document.querySelector('.val-8am-r5')?.value || 0);
+        regTotal = roundVal(r2 + r3 + r4 + r5);
+      } else {
+        regTotal = parseFloat(document.querySelector('.val-8am-stock-r')?.value || 0);
+      }
+      plainText += makeRowText("レギュラー", regTotal) + "\n";
+      plainText += makeRowText("軽油", stockD) + "\n";
+      plainText += makeRowText("灯油", stockK) + "\n\n";
+
+      plainText += makeRowText("昨日ハイオク", saleH) + "\n";
+      plainText += makeRowText("昨日レギュラー", saleR) + "\n";
+      plainText += makeRowText("昨日軽油", saleD) + "\n";
+      plainText += makeRowText("昨日灯油", saleK) + "\n\n";
+
+      plainText += makeRowText("朝のハイオク", mSaleH) + "\n";
+      plainText += makeRowText("朝のレギュラー", mSaleR) + "\n";
+      plainText += makeRowText("朝の軽油", mSaleD) + "\n";
+      plainText += makeRowText("朝の灯油", mSaleK) + "\n\n";
+
+      const statusSelect = document.getElementById('val-8am-lorry-status').value;
+      let lorryStatus = statusSelect === 'custom' ? (document.getElementById('val-8am-custom-status').value || '本日のローリー入庫問題ありません。') : statusSelect;
+      plainText += `${lorryStatus}`;
+
+      sheetData = { stockH, r2, r3, r4, r5, regTotal, stockD, stockK, saleH, saleR, saleD, saleK, mSaleH, mSaleR, mSaleD, mSaleK, lorryStatus };
+
+    } else { // 15時報告
+      const saleG = getVal('val-3pm-sale-g') || '0';
+      const saleD = getVal('val-3pm-sale-d') || '0';
+      const saleK = getVal('val-3pm-sale-k') || '0';
+      const oil = getVal('val-3pm-oil') || '0';
+      const wash = getVal('val-3pm-wash') || '0';
+
+      const stockH = getVal('val-3pm-stock-h') || '0';
+      const stockR = getVal('val-3pm-stock-r') || '0';
+      const stockD_st = getVal('val-3pm-stock-d') || '0';
+      const stockK_st = getVal('val-3pm-stock-k') || '0';
+
+      plainText += `${shop}\n\n`;
+
+      plainText += makeRowText("ガソリン", saleG) + "\n";
+      plainText += makeRowText("軽油", saleD) + "\n";
+      plainText += makeRowText("灯油", saleK) + "\n";
+      plainText += makeRowText("オイル", oil, "台") + "\n";
+      plainText += makeRowText("洗車", wash, "台") + "\n";
+
+      const otherSales = getVal('val-3pm-other-sales');
+      if (otherSales) {
+        plainText += `${otherSales}\n`;
+      }
+      plainText += "\n";
+
+      plainText += makeRowText("在庫ハイオク", stockH) + "\n";
+      plainText += makeRowText("在庫レギュラー", stockR) + "\n";
+      plainText += makeRowText("在庫軽油", stockD_st) + "\n";
+      plainText += makeRowText("在庫灯油", stockK_st) + "\n\n";
+
+      const amH = getVal('lorry-am-h') || 0;
+      const amR = getVal('lorry-am-r') || 0;
+      const amD = getVal('lorry-am-d') || 0;
+      const amK = getVal('lorry-am-k') || 0;
+
+      const pmH = getVal('lorry-pm-h') || 0;
+      const pmR = getVal('lorry-pm-r') || 0;
+      const pmD = getVal('lorry-pm-d') || 0;
+      const pmK = getVal('lorry-pm-k') || 0;
+
+      let lorryText = "";
+      let amParts = [];
+      if (parseFloat(amH) > 0) amParts.push(`H ${amH}k`);
+      if (parseFloat(amR) > 0) amParts.push(`R ${amR}k`);
+      if (parseFloat(amD) > 0) amParts.push(`D ${amD}k`);
+      if (parseFloat(amK) > 0) amParts.push(`K ${amK}k`);
+      if (amParts.length > 0) lorryText += `午前\n${amParts.join(' / ')}\n`;
+
+      let pmParts = [];
+      if (parseFloat(pmH) > 0) pmParts.push(`H ${pmH}k`);
+      if (parseFloat(pmR) > 0) pmParts.push(`R ${pmR}k`);
+      if (parseFloat(pmD) > 0) pmParts.push(`D ${pmD}k`);
+      if (parseFloat(pmK) > 0) pmParts.push(`K ${pmK}k`);
+      if (pmParts.length > 0) lorryText += `午後\n${pmParts.join(' / ')}\n`;
+
+      if (lorryText) {
+        plainText += `明日のローリー\n${lorryText}\n`;
+      }
+
+      const memo = getVal('val-3pm-memo');
+      if (memo) {
+        plainText += `${memo}\n`;
+      }
+
+      const statusSelect = document.getElementById('val-3pm-lorry-status').value;
+      let lorryStatus = statusSelect === 'custom' ? (document.getElementById('val-3pm-custom-status').value || '本日のローリー入庫問題ありません。') : statusSelect;
+      plainText += `\n${lorryStatus}`;
+
+      sheetData = { saleG, saleD, saleK, oil, wash, otherSales, stockH, stockR, stockD_st, stockK_st, amH, pmH, amR, pmR, amD, pmD, amK, pmK, memo, lorryStatus };
+    }
+
+    // スプレッドシート送信
+    sendToSpreadsheetViaForm(shop, currentTab, sheetData);
+
+    const trimmedText = plainText.trim();
+    navigator.clipboard.writeText(trimmedText);
+
+    resetAllInputs();
+
+    // LINE起動
+    const lineUrl = "https://line.me/R/share?text=" + encodeURIComponent(trimmedText);
+    window.location.href = lineUrl;
+  }
+</script>
+
+</body>
+</html>
